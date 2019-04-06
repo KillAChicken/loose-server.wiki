@@ -1,0 +1,129 @@
+There are several predefined rules and responses, registered by default.
+
+Examples assume that a server is started with the default configuration.
+
+Default rules
+=============
+Path rule
+---------
+Path rule will match only requests with the exact path.
+
+.. code-block:: python
+
+    import requests
+
+    from looseserver.client.http import HTTPClient
+    from looseserver.default.client.rule import PathRule
+    from looseserver.default.client.response import FixedResponse
+
+    http_client = HTTPClient(base_url="http://127.0.0.1:50000/_configuration/")
+
+    path_rule_spec = PathRule(path="path_example")
+    path_rule = http_client.create_rule(rule=path_rule_spec)
+
+    assert path_rule.path == "http://127.0.0.1:50000/routes/path_example"
+
+    fixed_response = FixedResponse(status=200, body="body")
+    http_client.set_response(rule_id=path_rule.rule_id, response=fixed_response)
+
+    response = requests.post("http://127.0.0.1:50000/routes/path_example")
+    assert response.status_code == 200
+    assert response.text == "body"
+
+There are several important points:
+
+- path of a rule will be automatically joined to the base url. Hence, it **must not** start with /. Otherwise the result path will look like ``http://127.0.0.1:50000/path`` instead of ``http://127.0.0.1:50000/routes/path``.
+- rule will match all types of requests (GET, POST, etc...)
+
+Method rule
+-----------
+Method rule will match only requests of the specified type.
+
+.. code-block:: python
+
+    import requests
+
+    from looseserver.client.http import HTTPClient
+    from looseserver.default.client.rule import MethodRule
+    from looseserver.default.client.response import FixedResponse
+
+    http_client = HTTPClient(base_url="http://127.0.0.1:50000/_configuration/")
+
+    method_rule_spec = MethodRule(method="PUT")
+    method_rule = http_client.create_rule(rule=method_rule_spec)
+
+    fixed_response = FixedResponse(status=200, body="body")
+    http_client.set_response(rule_id=method_rule.rule_id, response=fixed_response)
+
+    response = requests.put("http://127.0.0.1:50000/routes/some-route")
+    assert response.status_code == 200 
+    assert response.text == "body"
+
+Note, that this rule will match requests of the specified type to any url, starting with the common prefix. Thus, ``MethodRule(method="GET")`` will match a GET-request for any endpoint of type ``/route/*``, preventing any other rule to be triggered.
+
+Composite rule
+--------------
+Composite rule is a set of rules, that are joined by AND. It matches a request if and only if all the child rules match a request.
+
+.. code-block:: python
+
+    import requests
+
+    from looseserver.client.http import HTTPClient
+    from looseserver.default.client.rule import PathRule, MethodRule, CompositeRule
+    from looseserver.default.client.response import FixedResponse
+
+    http_client = HTTPClient(base_url="http://127.0.0.1:50000/_configuration/")
+
+    path_rule_spec = PathRule(path="composite-rule-example")
+    method_rule_spec = MethodRule(method="POST")
+    composite_rule_spec = CompositeRule(children=[path_rule_spec, method_rule_spec])
+
+    composite_rule = http_client.create_rule(rule=composite_rule_spec)
+
+    fixed_response = FixedResponse(status=200, body="body")
+    http_client.set_response(rule_id=composite_rule.rule_id, response=fixed_response)
+
+    response = requests.post("http://127.0.0.1:50000/routes/composite-rule-example")
+    assert response.status_code == 200
+    assert response.text == "body"
+
+    response = requests.get("http://127.0.0.1:50000/routes/composite-rule-example")
+    assert response.status_code == 404
+
+    response = requests.post("http://127.0.0.1:50000/routes/post-route")
+    assert response.status_code == 404
+
+Note, that only POST-request to the specified url leads to the successful response.
+
+Default responses
+=================
+Fixed response
+--------------
+Fixed response is a response that does **not** depend on a request or a rule. Status code, headers and/or body may be specified. Default values are: ``200`` for status code, empty dictionary for headers and empty string for body.
+
+.. code-block:: python
+
+    import requests
+
+    from looseserver.client.http import HTTPClient
+    from looseserver.default.client.rule import PathRule
+    from looseserver.default.client.response import FixedResponse
+
+    http_client = HTTPClient(base_url="http://127.0.0.1:50000/_configuration/")
+
+    path_rule_spec = PathRule(path="fixed-response-example")
+    path_rule = http_client.create_rule(rule=path_rule_spec)
+
+    fixed_response = FixedResponse(
+        status=200,
+        headers={"Content-Type": "application/json"},
+        body='{"key":"value"}',
+        )
+    http_client.set_response(rule_id=path_rule.rule_id, response=fixed_response)
+
+    response = requests.post("http://127.0.0.1:50000/routes/fixed-response-example")
+    assert response.status_code == 200
+    assert response.json() == {"key": "value"}
+
+There is an important limitation for the body paramter. At the moment it **must not** be a binary data. Current implementation serialize all parameters to a JSON string. Support of the binary data might be added (by base64 encoding for example) in the future.
