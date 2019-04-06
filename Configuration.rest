@@ -1,0 +1,23 @@
+Loose server is a ``Flask`` application with 2 groups of routes:
+
+#. Configuration routes. These are API endpoints to manage rules and responses.
+#. Dynamic routes. All requests to these routes are processed by the list of configured routes until a rule matches it.
+
+Thus, 2 base urls should be specified:
+
+#. Base url for the configuration endpoints. By default, it is ``/_configuration/``.
+#. Base url for the dynamic routes. By default, it is ``/routes/``.
+
+One may specify these endpoints so that base configuration endpoint is a child of the base url for dynamic routes (for instance, when ``/`` is used for base url). However, these configuration is discouraged as it may cause issues due to the fact that a request might be processed by a wrong group of routes.
+
+Standalone server
+-----------------
+Besides 2 main urls, ``host`` and ``port`` may be specified. Help can be obtained from the command line
+
+.. code-block:: text
+
+    python -m looseserver.server.run --help
+
+Flask application
+-----------------
+At the moment only 2 main parameters can be specified. Support for factories for custom rules and responses will be added.
