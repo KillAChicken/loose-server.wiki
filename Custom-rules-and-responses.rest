@@ -1,0 +1,225 @@
+The sets of rules and responses are determined by the corresponding factory classes. They are responsible for parse and serialization of rules and responses.
+
+One should create or reconfigure default factories in order to create custom entities for server and/or client.
+
+Custom Rules
+============
+Every rule has a type. Type determines how a rule is serialized.
+
+Server Rule
+-----------
+Every server rule must implement the ``is_match_found`` method. It requires only one parameter ``request`` for the Flask request. The method should return ``True`` if a match was found.
+
+The following example shows a simple rule to match every request.
+
+.. code-block:: python
+
+    from looseserver.server.rule import ServerRule
+
+    class MatchAllServerRule(ServerRule):
+        def is_match_found(self, request):
+            return True
+
+Client Rule
+-----------
+There is no special requirements for client rules. However it might be convenient to specify default rule type in the class.
+
+.. code-block:: python
+
+    from looseserver.client.rule import ClientRule
+
+    class MatchAllClientRule(ClientRule):
+        def __init__(self, rule_type="MATCH_ALL", rule_id=None):
+            super(MatchAllClientRule, self).__init__(rule_type=rule_type, rule_id=rule_id)
+
+Rule Factory
+------------
+Rule factory determines, how rules are serialized. One can register new or redefine existing rule type with the ``register_rule`` method of the rule factory. Three parameters are required:
+
+#. ``rule_type``. Type of a rule.
+#. ``parser``. A callable that receives 2 parameters: ``rule_type`` and ``parameters``, and returns rule objects. Parameters are retrieved from requests and responses between server and client.
+#. ``serializer``. A callable that receives 2 parameters: ``rule_type`` and ``rule``, and returns a serialized rule. Serialized rule must be JSON serilizable in order to be sent between server and client.
+
+The following code is an example of configuration a rule factory for the server.
+
+.. code-block:: python
+
+    from looseserver.common.rule import RuleFactory
+
+    rule_factory = RuleFactory()
+    rule_factory.register_rule(
+        rule_type="MATCH_ALL",
+        parser=lambda rule_type, parameters: MatchAllServerRule(rule_type=rule_type),
+        serializer=lambda rule_type, rule: None,
+        )
+
+Custom Responses
+================
+Similar to rules, every response has a type. Type determines how a response is serialized.
+
+Server Response
+---------------
+Every server response must implement the ``build_response`` method. It requires 2 parameters
+
+#. ``request``. Flask request, that has triggered a rule.
+#. ``rule``. Server rule, that has found a match in the request.
+
+Return value must be a valid Flask response.
+
+The following example shows a simple response that returns paramaters of the request.
+
+.. code-block:: python
+
+    from flask import jsonify
+
+    from looseserver.server.response import ServerResponse
+
+    class EchoServerResponse(ServerResponse):
+        def build_response(self, request, rule):
+            headers = {}
+            headers.update(request.headers)
+            return jsonify(
+                url=request.path,
+                method=request.method,
+                headers=headers,
+                )
+
+Client Response
+---------------
+There is no special requirements for client responses. However it might be convenient to specify default response type in the class.
+
+.. code-block:: python
+
+    from looseserver.client.response import ClientResponse
+
+    class EchoClientResponse(ClientResponse):
+        def __init__(self, response_type="ECHO"):
+            super(EchoClientResponse, self).__init__(response_type=response_type)
+
+
+Response Factory
+----------------
+Response factories are very similar to rule factories. Response factory determines, how responses are serialized. One can register new or redefine existing response type with the ``register_response`` method of the response factory. Three parameters are required:
+
+#. ``response_type``. Type of a response.
+#. ``parser``. A callable that receives 2 parameters: ``response_type`` and ``parameters``, and returns response objects. Parameters are retrieved from requests and responses between server and client.
+#. ``serializer``. A callable that receives 2 parameters: ``response_type`` and ``response``, and returns a serialized response. Serialized response must be JSON serilizable in order to be sent between server and client.
+
+The following code is an example of configuration a response factory for the server.
+
+.. code-block:: python
+
+    from looseserver.common.response import ResponseFactory
+
+    response_factory = ResponseFactory()
+    response_factory.register_response(
+        response_type="ECHO",
+        parser=lambda response_type, parameters: EchoServerResponse(response_type=response_type),
+        serializer=lambda response_type, response: None,
+        )
+
+Complete Example
+================
+Examples of the previous sections can be used to build a simple echo server.
+
+.. code-block:: python
+
+    from flask import jsonify
+
+    from looseserver.common.rule import RuleFactory
+    from looseserver.common.response import ResponseFactory
+    from looseserver.server.rule import ServerRule
+    from looseserver.server.response import ServerResponse
+    from looseserver.server.application import (
+        configure_application,
+        DEFAULT_BASE_ENDPOINT,
+        DEFAULT_CONFIGURATION_ENDPOINT,
+        )
+    from looseserver.client.rule import ClientRule
+    from looseserver.client.response import ClientResponse
+    from looseserver.client.flask import FlaskClient
+
+
+    RULE_TYPE_MATCH_ALL = "MATCH_ALL"
+    RESPONSE_TYPE_ECHO = "ECHO"
+
+
+    class MatchAllServerRule(ServerRule):
+        def is_match_found(self, request):
+            return True
+
+
+    class MatchAllClientRule(ClientRule):
+        def __init__(self, rule_type=RULE_TYPE_MATCH_ALL, rule_id=None):
+            super(MatchAllClientRule, self).__init__(rule_type=rule_type, rule_id=rule_id)
+
+
+    class EchoServerResponse(ServerResponse):
+        def build_response(self, request, rule):
+            headers = {}
+            headers.update(request.headers)
+            return jsonify(
+                url=request.path,
+                method=request.method,
+                headers=headers,
+                )
+
+
+    class EchoClientResponse(ClientResponse):
+        def __init__(self, response_type=RESPONSE_TYPE_ECHO):
+            super(EchoClientResponse, self).__init__(response_type=response_type)
+
+
+    def _create_application():
+        server_rule_factory = RuleFactory()
+        server_rule_factory.register_rule(
+            rule_type=RULE_TYPE_MATCH_ALL,
+            parser=lambda rule_type, parameters: MatchAllServerRule(rule_type=rule_type),
+            serializer=lambda rule_type, rule: None,
+            )
+
+        server_response_factory = ResponseFactory()
+        server_response_factory.register_response(
+            response_type=RESPONSE_TYPE_ECHO,
+            parser=lambda response_type, parameters: EchoServerResponse(response_type=response_type),
+            serializer=lambda response_type, response: None,
+            )
+
+        return configure_application(
+            rule_factory=server_rule_factory,
+            response_factory=server_response_factory,
+            )
+
+
+    def _create_client(application):
+        client_rule_factory = RuleFactory()
+        client_rule_factory.register_rule(
+            rule_type=RULE_TYPE_MATCH_ALL,
+            parser=lambda rule_type, parameters: MatchAllClientRule(rule_type=rule_type),
+            serializer=lambda rule_type, rule: None,
+            )
+
+        client_response_factory = ResponseFactory()
+        client_response_factory.register_response(
+            response_type=RESPONSE_TYPE_ECHO,
+            parser=lambda response_type, parameters: EchoClientResponse(response_type=response_type),
+            serializer=lambda response_type, response: None,
+            )
+
+        return FlaskClient(
+            base_url=DEFAULT_CONFIGURATION_ENDPOINT,
+            rule_factory=client_rule_factory,
+            response_factory=client_response_factory,
+            application_client=application.test_client(),
+            )
+
+
+    if __name__ == "__main__":
+        application = _create_application()
+        client = _create_client(application)
+        rule = client.create_rule(MatchAllClientRule())
+        client.set_response(rule_id=rule.rule_id, response=EchoClientResponse())
+
+        response_json = application.test_client().get(DEFAULT_BASE_ENDPOINT).json
+        assert response_json["url"] == DEFAULT_BASE_ENDPOINT
+        assert response_json["method"] == "GET"
