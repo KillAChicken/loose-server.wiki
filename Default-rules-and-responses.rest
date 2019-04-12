@@ -126,4 +126,4 @@ Fixed response is a response that does **not** depend on a request or a rule. St
     assert response.status_code == 200
     assert response.json() == {"key": "value"}
 
-There is an important limitation for the body paramter. At the moment it **must not** be a binary data. Current implementation serialize all parameters to a JSON string. Support of the binary data might be added (by base64 encoding for example) in the future.
+There is an important limitation for the body paramter. At the moment it **must not** be a binary data. Current implementation serialize all parameters to a JSON string. Support of binary data will be added in the next built version.
