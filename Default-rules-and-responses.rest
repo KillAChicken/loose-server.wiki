@@ -100,7 +100,7 @@ Default responses
 =================
 Fixed response
 --------------
-Fixed response is a response that does **not** depend on a request or a rule. Status code, headers and/or body may be specified. Default values are: ``200`` for status code, empty dictionary for headers and empty string for body.
+Fixed response is a response that does **not** depend on a request or a rule. Status code, headers and/or body may be specified. Default values are: ``200`` for status code, empty dictionary for headers and empty string for body. Bytes can be also used for a body.
 
 .. code-block:: python
 
@@ -125,5 +125,3 @@ Fixed response is a response that does **not** depend on a request or a rule. St
     response = requests.post("http://127.0.0.1:50000/routes/fixed-response-example")
     assert response.status_code == 200
     assert response.json() == {"key": "value"}
-
-There is an important limitation for the body paramter. At the moment it **must not** be a binary data. Current implementation serialize all parameters to a JSON string. Support of binary data will be added in the next built version.
