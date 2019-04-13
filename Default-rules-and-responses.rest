@@ -12,11 +12,11 @@ Path rule will match only requests with the exact path.
 
     import requests
 
-    from looseserver.client.http import HTTPClient
+    from looseserver.default.client.http import HTTPClient
     from looseserver.default.client.rule import PathRule
     from looseserver.default.client.response import FixedResponse
 
-    http_client = HTTPClient(base_url="http://127.0.0.1:50000/_configuration/")
+    http_client = HTTPClient(configuration_url="http://127.0.0.1:50000/_configuration/")
 
     path_rule_spec = PathRule(path="path_example")
     path_rule = http_client.create_rule(rule=path_rule_spec)
@@ -43,11 +43,11 @@ Method rule will match only requests of the specified type.
 
     import requests
 
-    from looseserver.client.http import HTTPClient
+    from looseserver.default.client.http import HTTPClient
     from looseserver.default.client.rule import MethodRule
     from looseserver.default.client.response import FixedResponse
 
-    http_client = HTTPClient(base_url="http://127.0.0.1:50000/_configuration/")
+    http_client = HTTPClient(configuration_url="http://127.0.0.1:50000/_configuration/")
 
     method_rule_spec = MethodRule(method="PUT")
     method_rule = http_client.create_rule(rule=method_rule_spec)
@@ -69,11 +69,11 @@ Composite rule is a set of rules, that are joined by AND. It matches a request i
 
     import requests
 
-    from looseserver.client.http import HTTPClient
+    from looseserver.default.client.http import HTTPClient
     from looseserver.default.client.rule import PathRule, MethodRule, CompositeRule
     from looseserver.default.client.response import FixedResponse
 
-    http_client = HTTPClient(base_url="http://127.0.0.1:50000/_configuration/")
+    http_client = HTTPClient(configuration_url="http://127.0.0.1:50000/_configuration/")
 
     path_rule_spec = PathRule(path="composite-rule-example")
     method_rule_spec = MethodRule(method="POST")
@@ -106,11 +106,11 @@ Fixed response is a response that does **not** depend on a request or a rule. St
 
     import requests
 
-    from looseserver.client.http import HTTPClient
+    from looseserver.default.client.http import HTTPClient
     from looseserver.default.client.rule import PathRule
     from looseserver.default.client.response import FixedResponse
 
-    http_client = HTTPClient(base_url="http://127.0.0.1:50000/_configuration/")
+    http_client = HTTPClient(configuration_url="http://127.0.0.1:50000/_configuration/")
 
     path_rule_spec = PathRule(path="fixed-response-example")
     path_rule = http_client.create_rule(rule=path_rule_spec)
