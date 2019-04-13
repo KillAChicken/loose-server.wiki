@@ -207,7 +207,7 @@ Examples of the previous sections can be used to build a simple echo server.
             )
 
         return FlaskClient(
-            base_url=DEFAULT_CONFIGURATION_ENDPOINT,
+            configuration_url=DEFAULT_CONFIGURATION_ENDPOINT,
             rule_factory=client_rule_factory,
             response_factory=client_response_factory,
             application_client=application.test_client(),
