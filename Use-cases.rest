@@ -1,0 +1,69 @@
+This page contains examples of how the loose server can be helpful.
+
+Standalone mocks
+================
+Sometimes it is impossible to mock dependencies in the application code.
+
+For example, imagine a service that retrieves its configuration at startup from a server. We can use the following approach for this case:
+
+Setup a loose server during the deployment phase. Alternatively we can have a shared mock server.
+
+.. code:: text
+
+    python -m looseserver.default.server.run --base-endpoint /server/ --configuration-endpoint /_configuration/ --port 30000
+
+Test cases may look like
+
+.. code:: python
+
+    import pytest
+    from looseserver.default.client.http import HTTPClient
+    from looseserver.default.client.rule import PathRule
+    from looseserver.default.client.response import FixedResponse
+
+    # module to manage the service under test
+    from my.service import Manager, ServiceError
+
+
+    @pytest.fixture(scope="session")
+    def looseserver_client():
+        return HTTPClient(configuration_url="http://127.0.0.1:30000/_configuration/")
+
+
+    @pytest.fixture
+    def configuration_rule(looseserver_client, request):
+        rule = looseserver_client.create_rule(PathRule(path="configuration"))
+
+        # remove rule during teardown
+        def _remove_rule():
+            looseserver_client.remove_rule(rule.rule_id)
+        request.addfinalizer(_remove_rule)
+
+        return rule
+
+
+    @pytest.fixture
+    def service_manager(request):
+        manager = Manager()
+        request.addfinalizer(manager.stop_service)
+        return manager
+
+
+    def test_retrieve_configuration(service_manager, looseserver_client, configuration_rule):
+        looseserver_client.set_response(
+            rule_id=configuration_rule.rule_id,
+            response=FixedResponse(status=200, body='{"config":"default"}'),
+            )
+
+        service_manager.start_service()
+        assert service_manager.get_service_status() == "Running"
+
+
+    def test_configuration_failure(service_manager, looseserver_client, configuration_rule):
+        looseserver_client.set_response(
+            rule_id=configuration_rule.rule_id,
+            response=FixedResponse(status=500),
+            )
+
+        with pytest.raises(ServiceError):
+            service_manager.start_service()
