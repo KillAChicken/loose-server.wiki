@@ -1,0 +1,16 @@
+Welcome to the loose-server wiki!
+=================================
+Loose server is a simple configurable server, suitable for standalone stub servers and mocks for unittests.
+
+Features
+--------
+Loose server is a ``Flask`` application and has all its features.
+
+Besides, loose server provides an ability to add and remove rules and set responses for them. Rules determine the set of matching requests and provide a response for them. Typical usage is the following:
+
+#. Loose server is created.
+#. A rule or a set of rules is created.
+#. Responses are set for the rules.
+#. Several requests are made to the server.
+#. Rules are removed from the server.
+
