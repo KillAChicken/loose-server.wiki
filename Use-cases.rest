@@ -1,7 +1,7 @@
-This page contains examples of how the loose server can be helpful.
+This page contains examples of how the loose server can be helpful. Most of these examples can be implemented with other packages: ``Flask`` itself, ``mock``, monkeypatch fixture from ``pytest``, ``pretenders``. However it seems that none of them can cover all of the notified use cases. Thus, ``loose-server`` might be preferable, if a combination of the cases below is plausible for your project.
 
-Standalone mocks
-================
+Standalone mock server
+======================
 Sometimes it is impossible to mock dependencies in the application code.
 
 For example, imagine a service that retrieves its configuration at startup from a server. We can use the following approach for this case:
