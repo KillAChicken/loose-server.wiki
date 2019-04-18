@@ -30,17 +30,13 @@ Running server can be configured from code
 
 .. code-block:: python
 
-    from looseserver.default.client.http import HTTPClient
-    from looseserver.default.client.rule import PathRule, create_rule_factory
+    from looseserver.default.client.rule import PathRule
     from looseserver.default.client.response import FixedResponse
+    from looseserver.default.client.http import HTTPClient
 
-    http_client = HTTPClient(
-        configuration_url="http://localhost:5000/_config/",
-        rule_factory=create_rule_factory("/base/"),
-        )
+    http_client = HTTPClient(configuration_url="http://localhost:5000/_config/")
 
-    path_rule_spec = PathRule(path="json-example")
-    path_rule = http_client.create_rule(rule=path_rule_spec)
+    path_rule = http_client.create_rule(rule=PathRule(path="json-example"))
 
     fixed_response = FixedResponse(
         status=200,
@@ -73,9 +69,9 @@ Everything can be started and checked from a code
 .. code-block:: python
 
     from looseserver.default.server.application import configure_application
-    from looseserver.default.client.flask import FlaskClient
-    from looseserver.default.client.rule import PathRule, create_rule_factory
+    from looseserver.default.client.rule import PathRule
     from looseserver.default.client.response import FixedResponse
+    from looseserver.default.client.flask import FlaskClient
 
     application = configure_application(
         configuration_endpoint="/_config/",
@@ -86,11 +82,9 @@ Everything can be started and checked from a code
     flask_client = FlaskClient(
         configuration_url="/_config/",
         application_client=application_client,
-        rule_factory=create_rule_factory("/base/"),
         )
 
-    path_rule_spec = PathRule(path="json-example")
-    path_rule = flask_client.create_rule(rule=path_rule_spec)
+    path_rule = flask_client.create_rule(rule=PathRule(path="json-example"))
 
     fixed_response = FixedResponse(
         status=200,
