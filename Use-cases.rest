@@ -67,3 +67,107 @@ Test cases may look like
 
         with pytest.raises(ServiceError):
             service_manager.start_service()
+
+Request-aware mocks
+===================
+It is very common to use static data for stubs and set them before the actual request. On the other hand it may be necessary or convenient to be able to include request data to the response.
+
+Assume we need to mock responses for GET-requests of the type ``/api/entity?entity_id=<id>`` with a JSON response with keys "entity_id" and "entity_data". Code of the application under test may look like (Port 8000 is used in order to simplify testing of the code of the examples).
+
+.. code:: python
+
+    from collections import namedtuple
+
+    import requests
+
+
+    Entity = namedtuple("Entity", "entity_id data")
+
+
+    def get_entity(entity_id):
+        response = requests.get("http://127.0.0.1:8000/api/entity", params={"entity_id": entity_id})
+        values = response.json()
+        return Entity(entity_id=values["entity_id"], data=values["entity_data"])
+
+One can create custom request-aware response classes and prepare a server as shown below (see `Custom rules and responses <https://github.com/KillAChicken/loose-server/wiki/Custom-rules-and-responses>`_ for details).
+
+.. code:: python
+
+    from flask import jsonify
+
+    from looseserver.server.response import ServerResponse
+    from looseserver.client.response import ClientResponse
+    from looseserver.default.server.application import configure_application
+    from looseserver.default.server.response import create_response_factory
+
+
+    ENTITY_RESPONSE_TYPE = "ENTITY"
+
+
+    class ServerEntityResponse(ServerResponse):
+        def build_response(self, request, **kwargs):
+            entity_id = request.args.get("entity_id", "Default")
+            entity_data = "Name: {0}".format(entity_id)
+            return jsonify(entity_id=entity_id, entity_data=entity_data)
+
+
+    class ClientEntityResponse(ClientResponse):
+        def __init__(self, response_type=ENTITY_RESPONSE_TYPE):
+            super(ClientEntityResponse, self).__init__(response_type=response_type)
+
+
+    def prepare_response_factory(response_factory, entity_response_class):
+        response_factory.register_response(
+            response_type=ENTITY_RESPONSE_TYPE,
+            parser=lambda response_type, data: entity_response_class(response_type=response_type),
+            serializer=lambda *args,**kwargs: None,
+            )
+
+
+    if __name__ == "__main__":
+        response_factory = create_response_factory()
+        prepare_response_factory(response_factory, entity_response_class=ServerEntityResponse)
+        application = configure_application(base_endpoint="/api/", response_factory=response_factory)
+
+        application.run(port=8000)
+
+Having a running server, we can run test cases
+
+.. code:: python
+
+    from urllib.parse import urljoin
+
+    import pytest
+    from looseserver.server.application import DEFAULT_CONFIGURATION_ENDPOINT
+    from looseserver.default.client.rule import PathRule
+    from looseserver.default.client.response import create_response_factory
+    from looseserver.default.client.http import HTTPClient
+
+    from response import prepare_response_factory, ClientEntityResponse
+
+
+    @pytest.fixture(scope="session")
+    def looseserver_client():
+        response_factory = create_response_factory()
+        prepare_response_factory(response_factory, entity_response_class=ClientEntityResponse)
+        return HTTPClient(
+            configuration_url=urljoin("http://127.0.0.1:8000/", DEFAULT_CONFIGURATION_ENDPOINT),
+            response_factory=response_factory,
+            )
+
+
+    @pytest.fixture
+    def entity_rule(looseserver_client, request):
+        rule = looseserver_client.create_rule(rule=PathRule("entity"))
+
+        # remove rule during teardown
+        request.addfinalizer(lambda: looseserver_client.remove_rule(rule_id=rule.rule_id))
+
+        return rule
+
+    def test_get_entity(looseserver_client, entity_rule):
+        looseserver_client.set_response(rule_id=entity_rule.rule_id, response=ClientEntityResponse())
+
+        entity = get_entity(entity_id="first")
+        assert entity.entity_id == "first"
+        assert entity.data == "Name: first"
