@@ -72,7 +72,7 @@ Request-aware mocks
 ===================
 It is very common to use static data for stubs and set them before the actual request. On the other hand it may be necessary or convenient to be able to include request data to the response.
 
-Assume we need to mock responses for GET-requests of the type ``/api/entity?entity_id=<id>`` with a JSON response with keys "entity_id" and "entity_data". Code of the application under test may look like (Port 8000 is used in order to simplify testing of the code of the examples).
+Assume we need to mock responses for GET-requests of the type ``/api/entity?entity_id=<id>`` with a JSON response with keys "entity_id" and "entity_data". Code of the application under test may look like the following (Port 8000 is used in order to simplify testing of the code of the examples)
 
 .. code:: python
 
@@ -171,3 +171,70 @@ Having a running server, we can run test cases
         entity = get_entity(entity_id="first")
         assert entity.entity_id == "first"
         assert entity.data == "Name: first"
+
+Server mock-up
+==============
+Loose server may be used as a mock-up or PoC before creating a full-fledged server.
+
+Assume we plan to build a monitoring server, providing states of individual nodes. Nodes may register themselves in the server, while users should be able to obtain information from the ``/monitoring/node/<node_id>`` endpoint.
+
+Server can be started as usual.
+
+.. code:: text
+
+    python -m looseserver.default.server.run --base-endpoint /monitoring/
+
+And nodes registration may be implemented with the following script.
+
+.. code:: python
+
+    import socket
+    import platform
+    import json
+
+    from looseserver.server.application import DEFAULT_CONFIGURATION_ENDPOINT
+    from looseserver.default.client.rule import PathRule, MethodRule, CompositeRule
+    from looseserver.default.client.response import FixedResponse
+    from looseserver.default.client.http import HTTPClient
+
+
+    def register(host="127.0.0.1", port=50000):
+        configuration_url = "http://{host}:{port}{path}".format(
+            host=host,
+            port=port,
+            path=DEFAULT_CONFIGURATION_ENDPOINT,
+            )
+
+        client = HTTPClient(configuration_url=configuration_url)
+
+        node_id = socket.getfqdn()
+        node_path = "node/{0}".format(node_id)
+
+        rule_spec = CompositeRule(children=[MethodRule(method="GET"), PathRule(path=node_path)])
+        rule = client.create_rule(rule=rule_spec)
+
+        node_info = platform.uname()
+
+        response_spec = FixedResponse(
+            headers={"Content-Type": "application/json"},
+            body=json.dumps(node_info._asdict(), indent=4),
+            )
+        client.set_response(rule_id=rule.rule_id, response=response_spec)
+
+
+    if __name__ == "__main__":
+        register()
+
+Information of the registered node may be obtained after registration
+
+.. code:: text
+
+    $ curl http://127.0.0.1:50000/monitoring/node/hostname.domain
+    {
+        "system": "Linux",
+        "node": "hostname.domain",
+        "release": "4.4.0-145-generic",
+        "version": "#171-Ubuntu SMP Tue Mar 26 12:43:40 UTC 2019",
+        "machine": "x86_64",
+        "processor": "x86_64"
+    }
