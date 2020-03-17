@@ -14,3 +14,5 @@ Besides, loose server provides an ability to add and remove rules and set respon
 #. Several requests are made to the server.
 #. Rules are removed from the server.
 
+Check out documentation for `server configuration <https://github.com/KillAChicken/loose-server/wiki/Default-rules-and-responses>`_ for simple usage samples.
+
